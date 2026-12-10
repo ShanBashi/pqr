@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My details</title>
+<style>
+:root{--paper:#fffdf7;--ink:#1f2a37;--mute:#6b7280;--line:#e6dfcc;--gold:#e8a200;--card:#fff;--err:#b42318}
+@media(prefers-color-scheme:dark){:root{--paper:#16191f;--ink:#f1efe8;--mute:#9aa1ad;--line:#2d333d;--card:#1e222a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif}
+button,input,select,textarea{font:inherit;color:inherit}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:2.4rem;margin:.2em 0;letter-spacing:.02em}h2{font-size:1.2rem;margin:1.2em 0 .4em}
+label{display:block;font-size:.9rem;color:var(--mute);margin:.7em 0 .2em}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+button{padding:10px 16px;border:1px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--paper);cursor:pointer}
+button.alt{background:transparent;color:var(--ink)}button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:2px solid var(--line);padding-bottom:10px;margin-bottom:6px}
+.tabs button{background:transparent;color:var(--ink);border-color:var(--line)}
+.tabs button.on{background:var(--gold);border-color:var(--gold);color:#1f2a37}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fr{display:grid;grid-template-columns:1fr 1.4fr auto;gap:6px;margin:6px 0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row b{font-weight:600}.msg{color:var(--mute);margin:.6em 0}.err{color:var(--err)}
+.card{max-width:480px;margin:8vh auto;padding:24px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.sm{color:var(--mute);margin:0}.hit{display:block;width:100%;text-align:left;margin:4px 0}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}.chips button{padding:8px 12px}
+.dv{font-size:1rem;margin:1em 0 .2em;color:var(--mute)}
+</style></head><body><main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+const $=s=>document.querySelector(s),LS=localStorage;
+const CLS={Toddlers:'T',Nursery:'N',LKG:'L',UKG:'U'},DIVS=['A','B','C','D'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(3,'0'),mk=(c,d,n)=>CLS[c]+'_'+d+'-'+pad(n);
+const CODE=/^[TNLU]_[A-D]-\d{3,}$/;
+let cfg,db,auth;
+
+/* ---------- Public scan page ---------- */
+async function scan(pid,code){
+  $('#app').innerHTML=`<div class=card><p class=sm>My details</p><h1>${esc(code)}</h1><div id=f class=msg>Loading…</div></div>`;
+  try{
+    const r=await fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(pid)}/databases/(default)/documents/records/${encodeURIComponent(code)}`);
+    if(r.status==404){$('#f').textContent='No details added yet.';return}
+    if(!r.ok)throw 0;
+    const d=(await r.json()).fields||{},f=(d.fields&&d.fields.mapValue.fields)||{};
+    let k=(d.order&&d.order.arrayValue.values||[]).map(v=>v.stringValue).filter(x=>x in f);
+    Object.keys(f).forEach(x=>{if(!k.includes(x))k.push(x)});
+    $('#f').className='';
+    $('#f').innerHTML=k.length?k.map(x=>`<div class=row><b>${esc(x)}</b><span>${esc(f[x].stringValue||'')}</span></div>`).join(''):'<p class=msg>No details added yet.</p>';
+  }catch(e){$('#f').textContent='Could not load details. Check your connection and scan again.'}
+}
+
+/* ---------- QR image ---------- */
+const base=()=>(LS.base||location.origin).replace(/\/$/,'');
+const title=()=>LS.title||'My details';
+function draw(code,size){
+  const q=qrcode(0,'M');q.addData(`${base()}/r/${encodeURIComponent(cfg.projectId)}/${encodeURIComponent(code)}`);q.make();
+  const n=q.getModuleCount(),p=Math.round(size*.1),top=Math.round(size*.17),bot=Math.round(size*.13);
+  const cv=document.createElement('canvas');cv.width=size+p*2;cv.height=top+size+bot;
+  const g=cv.getContext('2d'),cell=size/n;
+  g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))g.fillRect(p+Math.floor(c*cell),top+Math.floor(r*cell),Math.ceil(cell),Math.ceil(cell));
+  g.textBaseline='middle';g.textAlign='center';g.font=`bold ${Math.max(14,Math.round(size*.09))}px sans-serif`;
+  g.fillText(title(),cv.width/2,top/2);
+  g.textAlign='left';g.font=`${Math.max(12,Math.round(size*.065))}px sans-serif`;
+  g.fillText(code,p,top+size+bot/2);
+  return cv;
+}
+const blob=cv=>new Promise(r=>cv.toBlob(r,'image/png'));
+function save(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const sizeOf=pre=>{const v=$('#'+pre+'sz').value;return v=='x'?Math.min(3000,Math.max(150,+$('#'+pre+'cx').value||600)):+v};
+const sizeUI=pre=>`<label for=${pre}sz>QR size</label><select id=${pre}sz onchange="$('#${pre}cx').hidden=this.value!='x'"><option value=300>Small (300 px)<option value=600 selected>Medium (600 px)<option value=1000>Large (1000 px)<option value=x>Custom size</select><input id=${pre}cx type=number min=150 max=3000 placeholder="Size in px (150–3000)" hidden>`;
+
+/* ---------- Admin ---------- */
+function setup(){
+  $('#app').innerHTML=`<div class=card><h1>My details</h1><p class=msg>Paste your Firebase web app settings (from Firebase console → Project settings → Your apps). They stay in this browser only.</p>
+  <textarea id=c rows=8 placeholder='const firebaseConfig = { apiKey: "...", projectId: "..." }'></textarea>
+  <p id=e class=err></p><button id=go>Connect</button></div>`;
+  $('#go').onclick=()=>{
+    const o={};[...$('#c').value.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g)].forEach(m=>o[m[1]]=m[2]);
+    if(!o.apiKey||!o.projectId){$('#e').textContent='apiKey and projectId were not found. Paste the full settings block.';return}
+    LS.cfg=JSON.stringify(o);location.reload();
+  };
+}
+function login(){
+  $('#app').innerHTML=`<div class=card><h1>My details</h1><p class=sm>Project: ${esc(cfg.projectId)}</p>
+  <label for=em>Owner email</label><input id=em type=email autocomplete=username>
+  <label for=pw>Password</label><input id=pw type=password autocomplete=current-password>
+  <p id=e class=err></p><button id=go>Log in</button> <button class=alt id=rs>Change Firebase</button></div>`;
+  $('#go').onclick=()=>auth.signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value).catch(()=>{$('#e').textContent='Wrong email or password, or Email/Password login is not enabled in Firebase.'});
+  $('#pw').onkeydown=e=>{if(e.key=='Enter')$('#go').click()};
+  $('#rs').onclick=()=>{delete LS.cfg;location.reload()};
+}
+const TABS={gen:'Generate',find:'Search & edit',bak:'Backup',set:'Settings'};
+function home(t='gen'){
+  $('#app').innerHTML=`<h1>${esc(title())}</h1><div class=tabs>${Object.entries(TABS).map(([k,v])=>`<button class="${k==t?'on':''}" onclick="home('${k}')">${v}</button>`).join('')}</div><div id=m></div>`;
+  ({gen,find,bak,set})[t]();
+}
+function gen(){
+  $('#m').innerHTML=`<h2>Generate QR codes</h2><div class=grid>
+  <div><label for=cl>Class</label><select id=cl>${Object.keys(CLS).map(c=>`<option>${c}`).join('')}</select></div>
+  <div><label for=dv>Division</label><select id=dv>${DIVS.map(d=>`<option>${d}`).join('')}</select></div>
+  <div><label for=a>From number</label><input id=a type=number min=1 value=1></div>
+  <div><label for=b>To number (empty = single code)</label><input id=b type=number min=1></div></div>
+  ${sizeUI('g')}<p class=msg id=st>Each code downloads as its own PNG. Several codes arrive in one ZIP.</p><button id=go>Download</button>`;
+  $('#go').onclick=async()=>{
+    const cl=$('#cl').value,dv=$('#dv').value,a=+$('#a').value,b=+($('#b').value||a),s=sizeOf('g');
+    if(!(a>=1&&b>=a)){$('#st').textContent='Enter a start number of 1 or more, and an end number that is not smaller.';return}
+    if(b-a>999){$('#st').textContent='Download at most 1000 codes at a time.';return}
+    $('#go').disabled=true;
+    try{
+      if(a==b){save(await blob(draw(mk(cl,dv,a),s)),mk(cl,dv,a)+'.png')}
+      else{const z=new JSZip();
+        for(let i=a;i<=b;i++){const c=mk(cl,dv,i);z.file(c+'.png',await blob(draw(c,s)));$('#st').textContent=`Making ${c} (${i-a+1} of ${b-a+1})…`;await new Promise(r=>setTimeout(r))}
+        save(await z.generateAsync({type:'blob'}),`${CLS[cl]}_${dv}-${pad(a)}_to_${pad(b)}.zip`)}
+      $('#st').textContent='Done. Check your downloads.';
+    }catch(e){$('#st').textContent='Something went wrong. Try a smaller size or range.'}
+    $('#go').disabled=false;
+  };
+}
+function find(){
+  $('#m').innerHTML=`<h2>Search by roll number</h2>
+  <div class=grid3>
+  <div><label for=fc>Class</label><select id=fc>${Object.keys(CLS).map(c=>`<option>${c}`).join('')}</select></div>
+  <div><label for=fd>Division</label><select id=fd>${DIVS.map(d=>`<option>${d}`).join('')}</select></div>
+  <div><label for=fn>Number</label><input id=fn type=number min=1 inputmode=numeric placeholder="e.g. 1"></div></div>
+  <p><button id=go>Search</button></p><div id=r></div>
+  <h2>Entered list</h2><label for=lc>Choose a class to see its list</label>
+  <select id=lc><option value="">Select class</option>${Object.keys(CLS).map(c=>`<option>${c}`).join('')}</select><div id=ls></div>`;
+  $('#fn').onkeydown=e=>{if(e.key=='Enter')$('#go').click()};
+  $('#go').onclick=()=>{
+    const n=parseInt($('#fn').value,10);
+    if(!(n>=1)){$('#r').innerHTML='<p class=err>Type a roll number of 1 or more.</p>';return}
+    look(mk($('#fc').value,$('#fd').value,n));
+  };
+  $('#lc').onchange=()=>list($('#lc').value);
+}
+async function list(cl){
+  const o=$('#ls');if(!cl){o.innerHTML='';return}
+  o.innerHTML='<p class=msg>Loading…</p>';
+  const pre=CLS[cl]+'_';
+  try{
+    const s=await db.collection('records').orderBy(firebase.firestore.FieldPath.documentId()).startAt(pre).endAt(pre+'\uf8ff').get();
+    if(s.empty){o.innerHTML=`<p class=msg>No details entered for ${esc(cl)} yet.</p>`;return}
+    const g={};s.docs.forEach(x=>{const d=x.id.charAt(2);(g[d]=g[d]||[]).push(x.id)});
+    o.innerHTML=`<p class=msg>${s.size} entered in ${esc(cl)}</p>`+Object.keys(g).sort().map(d=>`<h3 class=dv>Division ${esc(d)} (${g[d].length})</h3><div class=chips>${g[d].map(c=>`<button class=alt data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('');
+    o.querySelectorAll('button[data-c]').forEach(b=>b.onclick=async()=>{await look(b.dataset.c);$('#r').scrollIntoView({behavior:'smooth'})});
+  }catch(e){o.innerHTML='<p class=err>Could not load the list. Check that you are logged in and the Firestore rules are published.</p>'}
+}
+async function look(q){
+  if(!q)return;const r=$('#r');r.innerHTML='<p class=msg>Searching…</p>';
+  try{
+    const d=await db.collection('records').doc(q).get();
+    if(d.exists)return edit(q,d.data());
+    if(CODE.test(q))return edit(q,null);
+    const s=await db.collection('records').orderBy(firebase.firestore.FieldPath.documentId()).startAt(q).endAt(q+'\uf8ff').limit(20).get();
+    r.innerHTML=s.empty?'<p class=msg>No record found. Enter a full roll number like N_A-001.</p>':s.docs.map(x=>`<button class="alt hit" data-c="${esc(x.id)}">${esc(x.id)}</button>`).join('');
+    r.querySelectorAll('.hit').forEach(b=>b.onclick=()=>look(b.dataset.c));
+  }catch(e){r.innerHTML='<p class=err>Could not search. Check that you are logged in and the Firestore rules are published.</p>'}
+}
+function edit(code,d){
+  const f=(d&&d.fields)||{},k=((d&&d.order)||[]).filter(x=>x in f);Object.keys(f).forEach(x=>{if(!k.includes(x))k.push(x)});
+  $('#r').innerHTML=`<h2>${esc(code)}</h2>${d?'':'<p class=msg>No details saved yet. Add fields below.</p>'}<div id=fl></div>
+  <button class=alt id=ad>Add field</button> <button id=sv>Save</button><p id=ms class=msg></p>${sizeUI('e')}<button class=alt id=dl>Download this code</button>`;
+  const row=(n='',v='')=>{const e=document.createElement('div');e.className='fr';
+    e.innerHTML=`<input placeholder="Field name" value="${esc(n)}" aria-label="Field name"><input placeholder="Value" value="${esc(v)}" aria-label="Value"><button class=alt aria-label="Remove field">Remove</button>`;
+    e.querySelector('button').onclick=()=>e.remove();$('#fl').append(e)};
+  k.forEach(x=>row(x,f[x]));if(!k.length)row();
+  $('#ad').onclick=()=>row();
+  $('#sv').onclick=async()=>{
+    const o={},ord=[];$('#fl').querySelectorAll('.fr').forEach(e=>{const[n,v]=e.querySelectorAll('input');const nm=n.value.trim();if(nm&&!(nm in o)){o[nm]=v.value.trim();ord.push(nm)}});
+    try{await db.collection('records').doc(code).set({code,fields:o,order:ord,updated:firebase.firestore.FieldValue.serverTimestamp()});$('#ms').textContent='Saved.'}
+    catch(e){$('#ms').innerHTML='<span class=err>Could not save. Log in again and check the Firestore rules.</span>'}
+  };
+  $('#dl').onclick=async()=>save(await blob(draw(code,sizeOf('e'))),code+'.png');
+}
+function bak(){
+  $('#m').innerHTML=`<h2>Backup</h2><p class=msg>Export saves every record to a JSON file. Share it to WhatsApp or Google Drive to keep a copy.</p><button id=ex>Export JSON</button>
+  <h2>Import</h2><input type=file id=fi accept=".json"><p id=ms class=msg></p><button class=alt id=im>Import file</button>`;
+  $('#ex').onclick=async()=>{$('#ms').textContent='Exporting…';
+    try{const s=await db.collection('records').get();
+      save(new Blob([JSON.stringify({records:s.docs.map(x=>({code:x.id,fields:x.data().fields||{},order:x.data().order||[]}))})],{type:'application/json'}),'my-details-backup.json');
+      $('#ms').textContent=`Exported ${s.size} records.`}catch(e){$('#ms').textContent='Export failed.'}};
+  $('#im').onclick=async()=>{const f=$('#fi').files[0];if(!f){$('#ms').textContent='Choose a JSON file first.';return}
+    try{const L=JSON.parse(await f.text()).records;let n=0;
+      for(let i=0;i<L.length;i+=400){const b=db.batch();L.slice(i,i+400).forEach(x=>{b.set(db.collection('records').doc(x.code),{code:x.code,fields:x.fields||{},order:x.order||[]});n++});await b.commit();$('#ms').textContent=`Imported ${n} of ${L.length}…`}
+      $('#ms').textContent=`Imported ${n} records.`}catch(e){$('#ms').textContent='Import failed. Use a file exported from this app.'}};
+}
+function set(){
+  $('#m').innerHTML=`<h2>Settings</h2><label for=bs>Web address for new codes</label><input id=bs value="${esc(base())}">
+  <p class=msg>Codes you already printed keep their old address. Change this only after connecting a new domain.</p>
+  <label for=tt>Label above each QR code</label><input id=tt value="${esc(title())}">
+  <p><button id=sv>Save settings</button></p><p class=msg>Firebase project: ${esc(cfg.projectId)}</p>
+  <button class=alt id=lo>Log out</button> <button class=alt id=rs>Change Firebase</button>`;
+  $('#sv').onclick=()=>{LS.base=$('#bs').value.trim();LS.title=$('#tt').value.trim()||'My details';home('set')};
+  $('#lo').onclick=()=>auth.signOut();
+  $('#rs').onclick=()=>{delete LS.cfg;location.reload()};
+}
+function admin(){
+  try{cfg=JSON.parse(LS.cfg||'')}catch(e){}
+  if(!cfg)return setup();
+  firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();
+  auth.onAuthStateChanged(u=>u?home():login());
+}
+const m=location.pathname.match(/^\/r\/([^/]+)\/([^/]+)\/?$/);
+if(m)scan(decodeURIComponent(m[1]),decodeURIComponent(m[2]));else admin();
+</script></body></html>

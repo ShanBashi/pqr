@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /records/{id} {
+      // Anyone can read ONE record by its exact code (needed for scanning)
+      allow get: if true;
+      // Only the owner can list, create, edit or delete.
+      // Replace with your owner email, in lower case.
+      allow list, write: if request.auth != null
+        && request.auth.token.email == 'owner@example.com';
+    }
+  }
+}
