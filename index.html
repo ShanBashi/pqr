@@ -76,9 +76,9 @@ let cfg,db,auth,SCH={},LOGO='',LIC={st:'ok'};
    Set this to your own domain BEFORE printing any QR code, e.g. 'https://preschoolqr.com'.
    If empty, the address the app is opened from is used (do not print like that). */
 const APP_URL='';
-const LICENSE_PID='';
+const LICENSE_PID='preschool-subscriptions';
 /* Shown to schools when their subscription is ending, e.g. 'PreschoolQR, WhatsApp +91 98765 43210' */
-const VENDOR_CONTACT='';
+const VENDOR_CONTACT='PreschoolQR, WhatsApp +91 8892854742';
 const GRACE_DAYS=30,WARN_DAYS=30;
 const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
 const can=()=>LIC.st!='locked';
