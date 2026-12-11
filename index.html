@@ -1,7 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>My details</title>
+<title>PreschoolQR</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#e8a200">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PreschoolQR">
 <style>
 :root{--paper:#fffdf7;--ink:#1f2a37;--mute:#6b7280;--line:#e6dfcc;--gold:#e8a200;--card:#fff;--err:#b42318}
 @media(prefers-color-scheme:dark){:root{--paper:#16191f;--ink:#f1efe8;--mute:#9aa1ad;--line:#2d333d;--card:#1e222a}}
@@ -27,9 +34,32 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}.chips button{padding:8px 12px}
 .dv{font-size:1rem;margin:1em 0 .2em;color:var(--mute)}
+
+[hidden]{display:none!important}
+.scanbody{background:#cfeaff}
+.bg{position:fixed;inset:0;z-index:-1}.bg svg{width:100%;height:100%;display:block}
+.sc{--ink:#1f2a37;--mute:#5b6472;--line:#e3e8ef;max-width:480px;margin:4vh auto 190px;padding:22px 20px;border-radius:22px;background:rgba(255,255,255,.95);color:var(--ink);box-shadow:0 12px 32px rgba(30,60,100,.2);text-align:center;font-family:ui-rounded,'Nunito','Segoe UI',system-ui,sans-serif}
+.sc .row{text-align:left}.sc .row span{text-align:right}
+.rn{font-size:2.6rem;margin:.1em 0 .3em;letter-spacing:.03em}
+.logo{display:block;width:88px;height:88px;object-fit:contain;margin:0 auto 6px;border-radius:16px;background:#fff}
+.sn{font-size:1.25rem;margin:.2em 0 .6em}
+.call{display:block;margin-top:18px;padding:14px;border-radius:14px;background:#1f9d55;color:#fff;text-decoration:none;font-weight:700;font-size:1.05rem}
+.call:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#ft{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mute)}#ft:empty{display:none}#ft a{color:var(--mute)}
+.lg{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.lg .logo{margin:0}
+.bn{padding:10px 12px;border-radius:8px;margin:8px 0;background:#fff4d6;border:1px solid #e8c36a;color:#5c4400;font-size:.92rem}
+.bn.locked{background:#fde4e1;border-color:#e0928a;color:#7a1d12}
+.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:1rem;margin:.8em 0 .2em}.ck input{width:auto}
+button.danger{border-color:var(--err);color:var(--err)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 14px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px 6px;background:var(--card);text-align:center;font-size:.85rem;color:var(--mute)}.stat b{display:block;font-size:1.7rem;color:var(--ink)}
+.tb{width:100%;border-collapse:collapse}.tb th,.tb td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}.tb .n{text-align:right}.tb tfoot td{font-weight:700}
+.wa{display:block;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:2px solid #1f9d55;background:#fff;color:#14663a;font-weight:700;font-size:1rem;cursor:pointer}
+.wnote{font-size:.8rem;color:var(--mute);margin:6px 0 0}
 </style></head><body><main id="app"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -39,34 +69,119 @@ const CLS={Toddlers:'T',Nursery:'N',LKG:'L',UKG:'U'},DIVS=['A','B','C','D'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(3,'0'),mk=(c,d,n)=>CLS[c]+'_'+d+'-'+pad(n);
 const CODE=/^[TNLU]_[A-D]-\d{3,}$/;
-let cfg,db,auth;
+let cfg,db,auth,SCH={},LOGO='',LIC={st:'ok'};
+/* LICENSE: put the project ID of YOUR OWN Firebase project here (the one that holds the licenses).
+   Leave empty to switch the license check off. */
+/* WEB ADDRESS FOR QR CODES (fixed, only changeable here in the code, never in the app).
+   Set this to your own domain BEFORE printing any QR code, e.g. 'https://preschoolqr.com'.
+   If empty, the address the app is opened from is used (do not print like that). */
+const APP_URL='';
+const LICENSE_PID='';
+/* Shown to schools when their subscription is ending, e.g. 'PreschoolQR, WhatsApp +91 98765 43210' */
+const VENDOR_CONTACT='';
+const GRACE_DAYS=30,WARN_DAYS=30;
+const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
+const can=()=>LIC.st!='locked';
+const secret=()=>{const A='abcdefghijkmnpqrstuvwxyz23456789',b=new Uint8Array(12);crypto.getRandomValues(b);return[...b].map(x=>A[x%A.length]).join('')};
+async function license(pid){
+  if(!LICENSE_PID)return{st:'ok',off:1};
+  try{
+    const r=await fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(LICENSE_PID)}/databases/(default)/documents/licenses/${encodeURIComponent(pid)}`);
+    if(r.status==404)return{st:'locked',none:1};
+    if(!r.ok)throw 0;
+    const f=(await r.json()).fields||{},e=(f.expires&&f.expires.stringValue)||'';
+    const end=new Date(e+'T23:59:59');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(e)||isNaN(end))return{st:'ok',bad:1};
+    const ms=end-Date.now();
+    if(ms>WARN_DAYS*864e5)return{st:'ok'};
+    if(ms>=0)return{st:'warn',left:Math.ceil(ms/864e5)};
+    const over=Math.ceil(-ms/864e5);
+    return over<=GRACE_DAYS?{st:'grace',over,lockIn:GRACE_DAYS-over}:{st:'locked',over};
+  }catch(e){return{st:'ok',err:1}}
+}
+function banner(){
+  const L=LIC,c=VENDOR_CONTACT||'your provider';let t='';
+  if(L.st=='warn')t=`Your subscription ends in ${L.left} day${L.left==1?'':'s'}. Contact ${c} to renew.`;
+  else if(L.st=='grace')t=`Your subscription has ended. Creating and editing will be locked in ${L.lockIn} day${L.lockIn==1?'':'s'}. Contact ${c} to renew.`;
+  else if(L.st=='locked')t=(L.none?'No active subscription was found for this school.':'Your subscription has ended.')+` You can still view and export your data, and scanning by parents keeps working, but creating and editing is locked. Contact ${c} to renew.`;
+  return t?`<div class="bn ${L.st}">${esc(t)}</div>`:'';
+}
+async function ensure(code){
+  const q=await db.collection('records').where('code','==',code).limit(1).get();
+  if(!q.empty){const d=q.docs[0];if(d.id!==code)return d.id;
+    const t=secret(),x=d.data(),b=db.batch();
+    b.set(db.collection('records').doc(t),{code,fields:x.fields||{},order:x.order||[],updated:ts()});b.delete(d.ref);await b.commit();return t}
+  const t=secret();
+  await db.collection('records').doc(t).set({code,fields:{},order:[],updated:ts()});
+  return t;
+}
+async function tokens(cl,dv,a,b){
+  const pre=CLS[cl]+'_'+dv+'-',have={};
+  const s=await db.collection('records').orderBy('code').startAt(pre).endAt(pre+'\uf8ff').get();
+  s.docs.forEach(d=>{have[d.data().code]={id:d.id,data:d.data()}});
+  const out={},ops=[];
+  for(let i=a;i<=b;i++){const c=mk(cl,dv,i),h=have[c];
+    if(h&&h.id!==c){out[c]=h.id;continue}
+    const t=secret();out[c]=t;
+    ops.push(bt=>{bt.set(db.collection('records').doc(t),{code:c,fields:h?(h.data.fields||{}):{},order:h?(h.data.order||[]):[],updated:ts()});if(h)bt.delete(db.collection('records').doc(h.id))});
+  }
+  for(let i=0;i<ops.length;i+=200){const bt=db.batch();ops.slice(i,i+200).forEach(f=>f(bt));await bt.commit()}
+  return out;
+}
 
 /* ---------- Public scan page ---------- */
-async function scan(pid,code){
-  $('#app').innerHTML=`<div class=card><p class=sm>My details</p><h1>${esc(code)}</h1><div id=f class=msg>Loading…</div></div>`;
+const kid=(x,y,k,sk,sh,h)=>`<g transform="translate(${x} ${y}) scale(${k})"><rect x="-14" y="30" width="9" height="34" rx="4" fill="#3b4a6b"/><rect x="5" y="30" width="9" height="34" rx="4" fill="#3b4a6b"/><path d="M-18 12 L-34 -8" stroke="${sk}" stroke-width="8" stroke-linecap="round"/><path d="M18 12 L34 -8" stroke="${sk}" stroke-width="8" stroke-linecap="round"/><rect x="-20" y="0" width="40" height="44" rx="16" fill="${sh}"/><circle cx="0" cy="-20" r="22" fill="${sk}"/><path d="M-22 -20 A22 22 0 0 1 22 -20 Q8 -33 0 -28 Q-8 -33 -22 -20Z" fill="${h}"/><circle cx="-8" cy="-18" r="2.6" fill="#222"/><circle cx="8" cy="-18" r="2.6" fill="#222"/><path d="M-8 -9 Q0 -1 8 -9" stroke="#222" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="-14" cy="-10" r="4" fill="#ff9aa2" opacity=".6"/><circle cx="14" cy="-10" r="4" fill="#ff9aa2" opacity=".6"/></g>`;
+const balloon=(x,y,c)=>`<g><path d="M${x} ${y+26} Q${x-6} ${y+70} ${x+2} ${y+110}" stroke="#6b7280" stroke-width="1.5" fill="none"/><ellipse cx="${x}" cy="${y}" rx="16" ry="21" fill="${c}"/><ellipse cx="${x-5}" cy="${y-7}" rx="4" ry="6" fill="#fff" opacity=".5"/></g>`;
+const BG=()=>`<div class="bg" aria-hidden="true"><svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#e6f6ff"/></linearGradient></defs><rect width="800" height="600" fill="url(#sk)"/><circle cx="640" cy="110" r="62" fill="#ffd84d" opacity=".25"/><circle cx="640" cy="110" r="46" fill="#ffd84d"/><g fill="#fff"><ellipse cx="150" cy="120" rx="60" ry="22"/><ellipse cx="190" cy="104" rx="40" ry="20"/><ellipse cx="520" cy="190" rx="54" ry="18"/><ellipse cx="555" cy="176" rx="34" ry="16"/><ellipse cx="60" cy="260" rx="46" ry="16"/></g><path d="M0 470 Q200 400 400 460 T800 440 V600 H0Z" fill="#9be08a"/><path d="M0 520 Q250 470 500 520 T800 505 V600 H0Z" fill="#6cc35a"/>${balloon(318,395,'#ff6b6b')}${balloon(455,380,'#4dabf7')}${balloon(520,405,'#ffd43b')}${kid(120,505,.9,'#d99a6c','#69db7c','#1b1b1b')}${kid(285,500,1,'#f5c9a0','#ff6b6b','#7a4a21')}${kid(365,512,.85,'#b9784a','#ffd43b','#1b1b1b')}${kid(445,500,1,'#f2b98f','#4dabf7','#c0392b')}${kid(520,512,.85,'#d99a6c','#b197fc','#3a2a1a')}${kid(690,505,.9,'#f5c9a0','#ff922b','#3a2a1a')}</svg></div>`;
+async function scan(pid,tok){
+  document.body.classList.add('scanbody');
+  $('#app').innerHTML=`${BG()}<div class="sc"><div id="hd"></div><p class="sm">Student details</p><h1 class="rn" id="rn">&nbsp;</h1><div id="f" class="msg">Loading…</div><div id="ct"></div><div id="ft"></div></div>`;
+  const api=`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(pid)}/databases/(default)/documents/`;
+  fetch(api+'settings/school').then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{
+    const S=(j&&j.fields)||{},g=k=>(S[k]&&S[k].stringValue)||'';
+    const lg=g('logo');
+    $('#hd').innerHTML=(/^data:image\//.test(lg)?`<img class="logo" alt="" src="${esc(lg)}">`:'')+(g('name')?`<h2 class="sn">${esc(g('name'))}</h2>`:'');
+    const ph=g('phone').replace(/[^\d+]/g,'');
+    $('#ct').innerHTML=ph?`<a class="call" href="tel:${esc(ph)}">Call school</a>`:'';
+    let wn=g('phone').replace(/\D/g,'');if(wn.length==10)wn='91'+wn;else if(wn.length==11&&wn[0]=='0')wn='91'+wn.slice(1);
+    if(wn.length>=11){
+      $('#ct').insertAdjacentHTML('beforeend','<button class="wa" id="wa">I found this child: message the school on WhatsApp</button><p class="wnote" id="wnote">Your location is shared with the school only if you allow it.</p>');
+      $('#wa').onclick=()=>{
+        const go=loc=>{const t=`Hello, I found a child wearing the code ${$('#rn').textContent||''}. `+(loc?`My location: https://maps.google.com/?q=${loc}`:'I could not share my location.');location.href=`https://wa.me/${wn}?text=${encodeURIComponent(t)}`};
+        $('#wnote').textContent='Getting your location…';
+        if(!navigator.geolocation)return go('');
+        navigator.geolocation.getCurrentPosition(p=>go(p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6)),()=>go(''),{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+      };
+    }
+    const mp=g('maps'),ad=g('address');
+    if(/^https?:\/\//i.test(mp))$('#ft').innerHTML=`<a href="${esc(mp)}" target="_blank" rel="noopener">${esc(ad||'Find the school on Google Maps')}</a>`;
+    else if(ad)$('#ft').textContent=ad;
+  });
   try{
-    const r=await fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(pid)}/databases/(default)/documents/records/${encodeURIComponent(code)}`);
-    if(r.status==404){$('#f').textContent='No details added yet.';return}
+    const r=await fetch(api+'records/'+encodeURIComponent(tok));
+    if(r.status==404){$('#f').textContent='This code was not recognised.';return}
     if(!r.ok)throw 0;
     const d=(await r.json()).fields||{},f=(d.fields&&d.fields.mapValue.fields)||{};
+    $('#rn').textContent=(d.code&&d.code.stringValue)||'';
     let k=(d.order&&d.order.arrayValue.values||[]).map(v=>v.stringValue).filter(x=>x in f);
     Object.keys(f).forEach(x=>{if(!k.includes(x))k.push(x)});
     $('#f').className='';
-    $('#f').innerHTML=k.length?k.map(x=>`<div class=row><b>${esc(x)}</b><span>${esc(f[x].stringValue||'')}</span></div>`).join(''):'<p class=msg>No details added yet.</p>';
+    $('#f').innerHTML=k.length?k.map(x=>`<div class="row"><b>${esc(x)}</b><span>${esc(f[x].stringValue||'')}</span></div>`).join(''):'<p class="msg">No details added yet.</p>';
   }catch(e){$('#f').textContent='Could not load details. Check your connection and scan again.'}
 }
 
 /* ---------- QR image ---------- */
-const base=()=>(LS.base||location.origin).replace(/\/$/,'');
-const title=()=>LS.title||'My details';
-function draw(code,size){
-  const q=qrcode(0,'M');q.addData(`${base()}/r/${encodeURIComponent(cfg.projectId)}/${encodeURIComponent(code)}`);q.make();
-  const n=q.getModuleCount(),p=Math.round(size*.1),top=Math.round(size*.17),bot=Math.round(size*.13);
+const base=()=>(APP_URL||location.origin).replace(/\/$/,'');
+const title=()=>LS.title||SCH.name||'My details';
+function draw(code,tok,size){
+  const q=qrcode(0,'M');q.addData(`${base()}/r/${encodeURIComponent(cfg.projectId)}/${encodeURIComponent(tok)}`);q.make();
+  const n=q.getModuleCount(),p=Math.round(size*.1),top=Math.round(size*.24),bot=Math.round(size*.13);
   const cv=document.createElement('canvas');cv.width=size+p*2;cv.height=top+size+bot;
   const g=cv.getContext('2d'),cell=size/n;
   g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#000';
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))g.fillRect(p+Math.floor(c*cell),top+Math.floor(r*cell),Math.ceil(cell),Math.ceil(cell));
-  g.textBaseline='middle';g.textAlign='center';g.font=`bold ${Math.max(14,Math.round(size*.09))}px sans-serif`;
+  g.textBaseline='middle';g.textAlign='center';let fs=Math.max(20,Math.round(size*.14));g.font=`bold ${fs}px sans-serif`;
+  while(g.measureText(title()).width>cv.width-p&&fs>12){fs--;g.font=`bold ${fs}px sans-serif`}
   g.fillText(title(),cv.width/2,top/2);
   g.textAlign='left';g.font=`${Math.max(12,Math.round(size*.065))}px sans-serif`;
   g.fillText(code,p,top+size+bot/2);
@@ -97,30 +212,33 @@ function login(){
   $('#pw').onkeydown=e=>{if(e.key=='Enter')$('#go').click()};
   $('#rs').onclick=()=>{delete LS.cfg;location.reload()};
 }
-const TABS={gen:'Generate',find:'Search & edit',bak:'Backup',set:'Settings'};
-function home(t='gen'){
-  $('#app').innerHTML=`<h1>${esc(title())}</h1><div class=tabs>${Object.entries(TABS).map(([k,v])=>`<button class="${k==t?'on':''}" onclick="home('${k}')">${v}</button>`).join('')}</div><div id=m></div>`;
-  ({gen,find,bak,set})[t]();
+const TABS={dash:'Dashboard',gen:'Generate',find:'Search & edit',bak:'Backup',set:'Settings'};
+function home(t='dash'){
+  $('#app').innerHTML=`<h1>${esc(title())}</h1>${banner()}<div class=tabs>${Object.entries(TABS).map(([k,v])=>`<button class="${k==t?'on':''}" onclick="home('${k}')">${v}</button>`).join('')}</div><div id=m></div>`;
+  ({dash,gen,find,bak,set})[t]();
 }
 function gen(){
-  $('#m').innerHTML=`<h2>Generate QR codes</h2><div class=grid>
+  if(!can()){$('#m').innerHTML='<h2>Generate QR codes</h2><p class=err>Generating is locked because the subscription has ended. Contact '+esc(VENDOR_CONTACT||'your provider')+' to renew.</p>';return}
+  $('#m').innerHTML=`<h2>Generate QR codes</h2>${APP_URL?'':'<p class=err>Warning: the web address for QR codes is not fixed yet. Do not print these codes.</p>'}<div class=grid>
   <div><label for=cl>Class</label><select id=cl>${Object.keys(CLS).map(c=>`<option>${c}`).join('')}</select></div>
   <div><label for=dv>Division</label><select id=dv>${DIVS.map(d=>`<option>${d}`).join('')}</select></div>
   <div><label for=a>From number</label><input id=a type=number min=1 value=1></div>
   <div><label for=b>To number (empty = single code)</label><input id=b type=number min=1></div></div>
-  ${sizeUI('g')}<p class=msg id=st>Each code downloads as its own PNG. Several codes arrive in one ZIP.</p><button id=go>Download</button>`;
+  ${sizeUI('g')}<p class=msg id=st>Each code downloads as its own PNG. Several codes arrive in one ZIP. Generating saves each code in your Firebase, and generating the same number again gives the same code, so printed labels keep working.</p><button id=go>Download</button>`;
   $('#go').onclick=async()=>{
     const cl=$('#cl').value,dv=$('#dv').value,a=+$('#a').value,b=+($('#b').value||a),s=sizeOf('g');
     if(!(a>=1&&b>=a)){$('#st').textContent='Enter a start number of 1 or more, and an end number that is not smaller.';return}
     if(b-a>999){$('#st').textContent='Download at most 1000 codes at a time.';return}
     $('#go').disabled=true;
     try{
-      if(a==b){save(await blob(draw(mk(cl,dv,a),s)),mk(cl,dv,a)+'.png')}
+      $('#st').textContent='Preparing codes…';
+      const T=await tokens(cl,dv,a,b);
+      if(a==b){const c=mk(cl,dv,a);save(await blob(draw(c,T[c],s)),c+'.png')}
       else{const z=new JSZip();
-        for(let i=a;i<=b;i++){const c=mk(cl,dv,i);z.file(c+'.png',await blob(draw(c,s)));$('#st').textContent=`Making ${c} (${i-a+1} of ${b-a+1})…`;await new Promise(r=>setTimeout(r))}
+        for(let i=a;i<=b;i++){const c=mk(cl,dv,i);z.file(c+'.png',await blob(draw(c,T[c],s)));$('#st').textContent=`Making ${c} (${i-a+1} of ${b-a+1})…`;await new Promise(r=>setTimeout(r))}
         save(await z.generateAsync({type:'blob'}),`${CLS[cl]}_${dv}-${pad(a)}_to_${pad(b)}.zip`)}
       $('#st').textContent='Done. Check your downloads.';
-    }catch(e){$('#st').textContent='Something went wrong. Try a smaller size or range.'}
+    }catch(e){$('#st').textContent='Something went wrong. Log in again, check the Firestore rules, or try a smaller size or range.'}
     $('#go').disabled=false;
   };
 }
@@ -146,67 +264,193 @@ async function list(cl){
   o.innerHTML='<p class=msg>Loading…</p>';
   const pre=CLS[cl]+'_';
   try{
-    const s=await db.collection('records').orderBy(firebase.firestore.FieldPath.documentId()).startAt(pre).endAt(pre+'\uf8ff').get();
-    if(s.empty){o.innerHTML=`<p class=msg>No details entered for ${esc(cl)} yet.</p>`;return}
-    const g={};s.docs.forEach(x=>{const d=x.id.charAt(2);(g[d]=g[d]||[]).push(x.id)});
-    o.innerHTML=`<p class=msg>${s.size} entered in ${esc(cl)}</p>`+Object.keys(g).sort().map(d=>`<h3 class=dv>Division ${esc(d)} (${g[d].length})</h3><div class=chips>${g[d].map(c=>`<button class=alt data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('');
+    const s=await db.collection('records').orderBy('code').startAt(pre).endAt(pre+'\uf8ff').get();
+    const g={};let n=0,e=0;
+    s.docs.forEach(x=>{const d=x.data(),c=d.code||'';
+      if(Object.keys(d.fields||{}).length){n++;const v=c.charAt(2);(g[v]=g[v]||[]).push(c)}else e++});
+    const note=e?`<p class=msg>${e} more code${e==1?'':'s'} generated with no details yet.</p>`:'';
+    if(!n){o.innerHTML=`<p class=msg>No details entered for ${esc(cl)} yet.</p>${note}`;return}
+    o.innerHTML=`<p class=msg>${n} entered in ${esc(cl)}</p>`+Object.keys(g).sort().map(d=>`<h3 class=dv>Division ${esc(d)} (${g[d].length})</h3><div class=chips>${g[d].map(c=>`<button class=alt data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('')+note;
     o.querySelectorAll('button[data-c]').forEach(b=>b.onclick=async()=>{await look(b.dataset.c);$('#r').scrollIntoView({behavior:'smooth'})});
   }catch(e){o.innerHTML='<p class=err>Could not load the list. Check that you are logged in and the Firestore rules are published.</p>'}
 }
 async function look(q){
   if(!q)return;const r=$('#r');r.innerHTML='<p class=msg>Searching…</p>';
   try{
-    const d=await db.collection('records').doc(q).get();
-    if(d.exists)return edit(q,d.data());
-    if(CODE.test(q))return edit(q,null);
-    const s=await db.collection('records').orderBy(firebase.firestore.FieldPath.documentId()).startAt(q).endAt(q+'\uf8ff').limit(20).get();
-    r.innerHTML=s.empty?'<p class=msg>No record found. Enter a full roll number like N_A-001.</p>':s.docs.map(x=>`<button class="alt hit" data-c="${esc(x.id)}">${esc(x.id)}</button>`).join('');
-    r.querySelectorAll('.hit').forEach(b=>b.onclick=()=>look(b.dataset.c));
+    const s=await db.collection('records').where('code','==',q).limit(1).get();
+    if(!s.empty){const d=s.docs[0];
+      if(d.id===q&&can()){await ensure(q);return look(q)}
+      return edit(d.id,d.data())}
+    r.innerHTML=`<p class=msg>${esc(q)} has no saved record yet.</p>`+(can()?'<button id=mkc>Create this code</button>':'');
+    const b=$('#mkc');
+    if(b)b.onclick=async()=>{b.disabled=true;try{await ensure(q);look(q)}catch(e){r.innerHTML='<p class=err>Could not create it. Log in again and check the Firestore rules.</p>'}};
   }catch(e){r.innerHTML='<p class=err>Could not search. Check that you are logged in and the Firestore rules are published.</p>'}
 }
-function edit(code,d){
-  const f=(d&&d.fields)||{},k=((d&&d.order)||[]).filter(x=>x in f);Object.keys(f).forEach(x=>{if(!k.includes(x))k.push(x)});
-  $('#r').innerHTML=`<h2>${esc(code)}</h2>${d?'':'<p class=msg>No details saved yet. Add fields below.</p>'}<div id=fl></div>
-  <button class=alt id=ad>Add field</button> <button id=sv>Save</button><p id=ms class=msg></p>${sizeUI('e')}<button class=alt id=dl>Download this code</button>`;
+const CLN=Object.fromEntries(Object.entries(CLS).map(([k,v])=>[v,k]));
+async function dash(){
+  $('#m').innerHTML='<h2>Dashboard</h2><p class=msg>Loading…</p>';
+  try{
+    const s=await db.collection('records').get();
+    if(s.empty){$('#m').innerHTML='<h2>Dashboard</h2><p class=msg>No codes yet. Open the Generate tab to create the first ones.</p>';return}
+    const T={},recent=[];let c=0,dt=0,k=0;
+    s.docs.forEach(x=>{const d=x.data(),code=d.code||'',key=code.charAt(0)+code.charAt(2),has=Object.keys(d.fields||{}).length>0;
+      const r=T[key]=T[key]||{cl:code.charAt(0),dv:code.charAt(2),c:0,d:0,k:0};
+      r.c++;c++;if(has){r.d++;dt++}if(d.consent===true){r.k++;k++}
+      if(has&&d.updated&&d.updated.toMillis)recent.push({code,t:d.updated.toMillis()})});
+    const rows=Object.values(T).sort((a,b)=>('TNLU'.indexOf(a.cl)-'TNLU'.indexOf(b.cl))||a.dv.localeCompare(b.dv));
+    recent.sort((a,b)=>b.t-a.t);
+    $('#m').innerHTML=`<h2>Dashboard</h2><div class=stats><div class=stat><b>${c}</b>Codes created</div><div class=stat><b>${dt}</b>Details entered</div><div class=stat><b>${k}</b>Consent received</div></div>
+    <table class=tb><thead><tr><th>Class</th><th>Div</th><th class=n>Codes</th><th class=n>Details</th><th class=n>Consent</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(CLN[r.cl]||r.cl)}</td><td>${esc(r.dv)}</td><td class=n>${r.c}</td><td class=n>${r.d}</td><td class=n>${r.k}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan=2>Total</td><td class=n>${c}</td><td class=n>${dt}</td><td class=n>${k}</td></tr></tfoot></table>
+    ${recent.length?`<h2>Recently edited</h2><div class=chips>${recent.slice(0,8).map(x=>`<button class=alt data-c="${esc(x.code)}">${esc(x.code)}</button>`).join('')}</div>`:''}`;
+    $('#m').querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>{home('find');look(b.dataset.c)});
+  }catch(e){$('#m').innerHTML='<h2>Dashboard</h2><p class=err>Could not load. Check that you are logged in and the Firestore rules are published.</p>'}
+}
+function edit(id,d){
+  const code=d.code,lk=!can(),f=d.fields||{},k=(d.order||[]).filter(x=>x in f);Object.keys(f).forEach(x=>{if(!k.includes(x))k.push(x)});
+  $('#r').innerHTML=`<h2>${esc(code)}</h2>${k.length?'':'<p class=msg>No details saved yet. Add fields below.</p>'}${lk?'<p class=err>Locked: the subscription has ended, so editing and downloading are disabled.</p>':''}<div id=fl></div>
+  <p><button class=alt id=ad${lk?' disabled':''}>Add field</button></p>
+  <h3 class=dv>Parent consent</h3><label class=ck for=cn><input type=checkbox id=cn${d.consent===true?' checked':''}${lk?' disabled':''}> Parent consent received</label>
+  <label for=cd>Date of consent</label><input type=date id=cd value="${esc(d.consentDate||'')}"${lk?' disabled':''}>
+  <p><button id=sv${lk?' disabled':''}>Save</button></p><p id=ms class=msg></p>${sizeUI('e')}<button class=alt id=dl${lk?' disabled':''}>Download this code</button>
+  <h3 class=dv>Manage this code</h3><p class=msg>Reset gives this child a new secret code and the old label stops working. Delete removes everything saved for this child but keeps the code.</p>
+  <button class="alt danger" id=rc${lk?' disabled':''}>Reset code</button> <button class="alt danger" id=dd${lk?' disabled':''}>Delete child's data</button>`;
   const row=(n='',v='')=>{const e=document.createElement('div');e.className='fr';
-    e.innerHTML=`<input placeholder="Field name" value="${esc(n)}" aria-label="Field name"><input placeholder="Value" value="${esc(v)}" aria-label="Value"><button class=alt aria-label="Remove field">Remove</button>`;
+    e.innerHTML=`<input placeholder="Field name" value="${esc(n)}" aria-label="Field name"${lk?' readonly':''}><input placeholder="Value" value="${esc(v)}" aria-label="Value"${lk?' readonly':''}><button class=alt aria-label="Remove field"${lk?' disabled':''}>Remove</button>`;
     e.querySelector('button').onclick=()=>e.remove();$('#fl').append(e)};
   k.forEach(x=>row(x,f[x]));if(!k.length)row();
   $('#ad').onclick=()=>row();
+  $('#cn').onchange=()=>{if($('#cn').checked&&!$('#cd').value)$('#cd').value=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)};
   $('#sv').onclick=async()=>{
+    if(!can()){$('#ms').innerHTML='<span class=err>Locked: the subscription has ended.</span>';return}
     const o={},ord=[];$('#fl').querySelectorAll('.fr').forEach(e=>{const[n,v]=e.querySelectorAll('input');const nm=n.value.trim();if(nm&&!(nm in o)){o[nm]=v.value.trim();ord.push(nm)}});
-    try{await db.collection('records').doc(code).set({code,fields:o,order:ord,updated:firebase.firestore.FieldValue.serverTimestamp()});$('#ms').textContent='Saved.'}
+    try{await db.collection('records').doc(id).update({fields:o,order:ord,consent:$('#cn').checked,consentDate:$('#cn').checked?$('#cd').value:'',updated:ts()});$('#ms').textContent='Saved.'}
     catch(e){$('#ms').innerHTML='<span class=err>Could not save. Log in again and check the Firestore rules.</span>'}
   };
-  $('#dl').onclick=async()=>save(await blob(draw(code,sizeOf('e'))),code+'.png');
+  $('#dl').onclick=async()=>{if(!can())return;save(await blob(draw(code,id,sizeOf('e'))),code+'.png')};
+  $('#rc').onclick=async()=>{
+    if(!can())return;
+    if(!confirm(`Reset the code for ${code}?\n\nThe old QR label will STOP working and you must print a new one. The saved details are kept.`))return;
+    try{const old=await db.collection('records').doc(id).get(),t=secret(),bt=db.batch();
+      bt.set(db.collection('records').doc(t),{...old.data(),updated:ts()});bt.delete(old.ref);await bt.commit();
+      await look(code);$('#ms').textContent='Code reset. Download the new QR now. The old label no longer works.';
+    }catch(e){$('#ms').innerHTML='<span class=err>Could not reset. Log in again and check the Firestore rules.</span>'}
+  };
+  $('#dd').onclick=async()=>{
+    if(!can())return;
+    if(!confirm(`Delete all saved details of ${code}?\n\nThe code and label keep working, but every detail and the consent record for this child are removed.`))return;
+    try{await db.collection('records').doc(id).update({fields:{},order:[],consent:false,consentDate:'',updated:ts()});
+      await look(code);$('#ms').textContent='Details deleted. The code still works.';
+    }catch(e){$('#ms').innerHTML='<span class=err>Could not delete. Log in again and check the Firestore rules.</span>'}
+  };
+}
+const CLEAN=v=>String(v==null?'':v).trim();
+function parseRoll(v){const m=CLEAN(v).toUpperCase().replace(/\s+/g,'').match(/^([TNLU])_([A-D])-(\d{1,4})$/);return m?m[1]+'_'+m[2]+'-'+pad(+m[3]):null}
+function mergeF(old,nf){const f0=old||{},fields={...f0,...nf};return fields}
+async function importSheet(f,out){
+  if(!can()){out('Import is locked because the subscription has ended.');return}
+  let rows;
+  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
+  catch(e){out('Could not read this file. Use an .xlsx or .csv file.');return}
+  rows=rows.filter(r=>r.some(c=>CLEAN(c)));
+  if(rows.length<2){out('The file has no data rows.');return}
+  const H=rows[0].map(CLEAN),ri=H.findIndex(h=>['rollno','rollnumber','roll','rollnum','code'].includes(h.toLowerCase().replace(/[^a-z0-9]/g,'')));
+  if(ri<0){out('Could not find a "Roll No" column in the first row.');return}
+  const by={},bad=[];
+  rows.slice(1).forEach((r,i)=>{const code=parseRoll(r[ri]);if(!code){bad.push(i+2);return}
+    const o=by[code]=by[code]||{};H.forEach((h,j)=>{if(j==ri||!h)return;const v=CLEAN(r[j]);if(v)o[h]=v})});
+  const codes=Object.keys(by);
+  if(!codes.length){out('No valid roll numbers found. Use the format N_A-001.');return}
+  out('Checking existing records…');
+  const have={};(await db.collection('records').get()).docs.forEach(d=>{have[d.data().code]={id:d.id,data:d.data()}});
+  const nNew=codes.filter(c=>!have[c]).length;
+  if(!confirm(`Import ${codes.length} children?\n${nNew} new codes will be created and ${codes.length-nNew} existing records will be updated.`+(bad.length?`\n${bad.length} row(s) will be skipped because of a wrong roll number (for example row ${bad.slice(0,5).join(', ')}).`:''))){out('Import cancelled.');return}
+  let n=0;
+  try{
+    for(let i=0;i<codes.length;i+=200){
+      const bt=db.batch();
+      codes.slice(i,i+200).forEach(c=>{
+        const h=have[c],nf=by[c],f0=h?(h.data.fields||{}):{},fields=mergeF(f0,nf),order=(h?(h.data.order||[]):[]).filter(x=>x in f0);
+        Object.keys(fields).forEach(x=>{if(!order.includes(x))order.push(x)});
+        if(h&&h.id!==c)bt.update(db.collection('records').doc(h.id),{fields,order,updated:ts()});
+        else{bt.set(db.collection('records').doc(secret()),{code:c,fields,order,updated:ts()});if(h)bt.delete(db.collection('records').doc(h.id))}
+        n++});
+      await bt.commit();out(`Imported ${n} of ${codes.length}…`);
+    }
+    out(`Done. ${nNew} new codes created, ${codes.length-nNew} updated.`+(bad.length?` ${bad.length} row(s) skipped.`:''));
+  }catch(e){out('Import stopped. Log in again and check the Firestore rules. '+n+' were imported.')}
+}
+async function exportSheet(out){
+  out('Preparing…');
+  try{
+    const s=await db.collection('records').orderBy('code').get(),names=[],rows=[];
+    s.docs.forEach(x=>{const d=x.data(),f=d.fields||{};if(!Object.keys(f).length)return;
+      (d.order||[]).concat(Object.keys(f)).forEach(k=>{if(k in f&&!names.includes(k))names.push(k)});rows.push({c:d.code,f})});
+    if(!rows.length){out('No details to export yet.');return}
+    const ws=XLSX.utils.aoa_to_sheet([['Roll No',...names],...rows.map(r=>[r.c,...names.map(k=>r.f[k]||'')])]),wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'Children');
+    save(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'children-list.xlsx');
+    out(`Exported ${rows.length} children.`);
+  }catch(e){out('Export failed.')}
 }
 function bak(){
-  $('#m').innerHTML=`<h2>Backup</h2><p class=msg>Export saves every record to a JSON file. Share it to WhatsApp or Google Drive to keep a copy.</p><button id=ex>Export JSON</button>
-  <h2>Import</h2><input type=file id=fi accept=".json"><p id=ms class=msg></p><button class=alt id=im>Import file</button>`;
+  $('#m').innerHTML=`<h2>Children list (Excel or CSV)</h2><p class=msg>Fill many children at once from a spreadsheet. The first column must be Roll No (like N_A-001). Every other column becomes a field.</p>
+  <input type=file id=fx accept=".xlsx,.xls,.csv"><p><button id=ix${can()?'':' disabled'}>Import children list</button> <button class=alt id=ex2>Export children list</button></p><p id=ms1 class=msg></p>
+  <h2>Full backup (JSON)</h2><p class=msg>Export saves every record, including the secret codes behind your printed labels and the consent records. Keep it safe. Share it to WhatsApp or Google Drive to keep a copy.</p><button id=ex>Export JSON</button>
+  <h3 class=dv>Restore from a backup</h3><input type=file id=fi accept=".json"><p id=ms class=msg></p><button class=alt id=im${can()?'':' disabled'}>Import file</button>`;
+  const o1=t=>{$('#ms1').textContent=t};
+  $('#ix').onclick=async()=>{const f=$('#fx').files[0];if(!f){o1('Choose an Excel or CSV file first.');return}$('#ix').disabled=true;await importSheet(f,o1);$('#ix').disabled=!can()};
+  $('#ex2').onclick=()=>exportSheet(o1);
   $('#ex').onclick=async()=>{$('#ms').textContent='Exporting…';
     try{const s=await db.collection('records').get();
-      save(new Blob([JSON.stringify({records:s.docs.map(x=>({code:x.id,fields:x.data().fields||{},order:x.data().order||[]}))})],{type:'application/json'}),'my-details-backup.json');
+      save(new Blob([JSON.stringify({records:s.docs.map(x=>{const d=x.data();return{token:x.id,code:d.code||x.id,fields:d.fields||{},order:d.order||[],consent:d.consent===true,consentDate:d.consentDate||''}})})],{type:'application/json'}),'my-details-backup.json');
       $('#ms').textContent=`Exported ${s.size} records.`}catch(e){$('#ms').textContent='Export failed.'}};
-  $('#im').onclick=async()=>{const f=$('#fi').files[0];if(!f){$('#ms').textContent='Choose a JSON file first.';return}
+  $('#im').onclick=async()=>{
+    if(!can()){$('#ms').textContent='Import is locked because the subscription has ended.';return}
+    const f=$('#fi').files[0];if(!f){$('#ms').textContent='Choose a JSON file first.';return}
     try{const L=JSON.parse(await f.text()).records;let n=0;
-      for(let i=0;i<L.length;i+=400){const b=db.batch();L.slice(i,i+400).forEach(x=>{b.set(db.collection('records').doc(x.code),{code:x.code,fields:x.fields||{},order:x.order||[]});n++});await b.commit();$('#ms').textContent=`Imported ${n} of ${L.length}…`}
+      for(let i=0;i<L.length;i+=400){const b=db.batch();L.slice(i,i+400).forEach(x=>{const t=(x.token&&x.token!==x.code)?x.token:secret();b.set(db.collection('records').doc(t),{code:x.code,fields:x.fields||{},order:x.order||[],consent:x.consent===true,consentDate:x.consentDate||''});n++});await b.commit();$('#ms').textContent=`Imported ${n} of ${L.length}…`}
       $('#ms').textContent=`Imported ${n} records.`}catch(e){$('#ms').textContent='Import failed. Use a file exported from this app.'}};
 }
+const fit=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();
+  i.onload=()=>{const k=Math.min(1,320/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/png'))};
+  i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u});
 function set(){
-  $('#m').innerHTML=`<h2>Settings</h2><label for=bs>Web address for new codes</label><input id=bs value="${esc(base())}">
-  <p class=msg>Codes you already printed keep their old address. Change this only after connecting a new domain.</p>
-  <label for=tt>Label above each QR code</label><input id=tt value="${esc(title())}">
-  <p><button id=sv>Save settings</button></p><p class=msg>Firebase project: ${esc(cfg.projectId)}</p>
+  const S=SCH||{};LOGO=S.logo||'';
+  $('#m').innerHTML=`<h2>School profile</h2><p class=msg>Shown to parents when they scan a code. Saved in your own Firebase.</p>
+  <label for=sn>School name</label><input id=sn value="${esc(S.name||'')}">
+  <label for=sp>School phone number</label><input id=sp type=tel inputmode=tel value="${esc(S.phone||'')}" placeholder="+91 98765 43210">
+  <label for=sa>School address (shown in footer, optional)</label><input id=sa value="${esc(S.address||'')}">
+  <label for=sm>Google Maps link of the school</label><input id=sm type=url value="${esc(S.maps||'')}" placeholder="https://maps.app.goo.gl/...">
+  <label for=sl>School logo</label><div class=lg><img id=lp class=logo alt="School logo" ${LOGO?`src="${esc(LOGO)}"`:'hidden'}><input type=file id=sl accept="image/*"><button class=alt id=lx>Remove logo</button></div>
+  <p id=sy class=msg></p><button id=ss>Save school profile</button>
+  <h2>App settings</h2><label>Web address used in QR codes</label><p class=msg><b>${esc(base())}</b></p>
+  <p class=msg>${APP_URL?'This address is fixed by your provider so that printed codes never stop working.':'Not fixed yet. Your provider must set it before codes are printed.'}</p>
+  <label for=tt>Label above each QR code (empty = school name)</label><input id=tt value="${esc(LS.title||'')}" placeholder="${esc(title())}">
+  <p><button id=sv>Save app settings</button></p><p class=msg>Firebase project: ${esc(cfg.projectId)}</p>
   <button class=alt id=lo>Log out</button> <button class=alt id=rs>Change Firebase</button>`;
-  $('#sv').onclick=()=>{LS.base=$('#bs').value.trim();LS.title=$('#tt').value.trim()||'My details';home('set')};
+  $('#sl').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    try{LOGO=await fit(f);$('#lp').src=LOGO;$('#lp').hidden=false;$('#sy').textContent='Logo ready. Press Save school profile.'}
+    catch(x){$('#sy').innerHTML='<span class=err>Could not read this image. Try a PNG or JPG.</span>'}};
+  $('#lx').onclick=()=>{LOGO='';$('#lp').hidden=true;$('#lp').removeAttribute('src');$('#sl').value='';$('#sy').textContent='Logo removed. Press Save school profile.'};
+  $('#ss').onclick=async()=>{
+    if(!can()){$('#sy').innerHTML='<span class=err>Locked: the subscription has ended.</span>';return}
+    const mp=$('#sm').value.trim();
+    if(mp&&!/^https?:\/\//i.test(mp)){$('#sy').innerHTML='<span class=err>The Google Maps link must start with https://</span>';return}
+    if(LOGO.length>900000){$('#sy').innerHTML='<span class=err>This logo is too large. Use a simpler image.</span>';return}
+    const o={name:$('#sn').value.trim(),phone:$('#sp').value.trim(),address:$('#sa').value.trim(),maps:mp,logo:LOGO};
+    try{await db.collection('settings').doc('school').set({...o,updated:firebase.firestore.FieldValue.serverTimestamp()});SCH=o;$('#sy').textContent='Saved. Parents will see this on the scan page.'}
+    catch(e){$('#sy').innerHTML='<span class=err>Could not save. Add the settings rule to Firestore rules, publish, and log in again.</span>'}
+  };
+  $('#sv').onclick=()=>{delete LS.base;const t=$('#tt').value.trim();if(t)LS.title=t;else delete LS.title;home('set')};
   $('#lo').onclick=()=>auth.signOut();
   $('#rs').onclick=()=>{delete LS.cfg;location.reload()};
 }
 function admin(){
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   try{cfg=JSON.parse(LS.cfg||'')}catch(e){}
   if(!cfg)return setup();
   firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();
-  auth.onAuthStateChanged(u=>u?home():login());
+  auth.onAuthStateChanged(async u=>{if(!u)return login();try{const d=await db.collection('settings').doc('school').get();SCH=d.exists?d.data():{}}catch(e){SCH={}}LIC=await license(cfg.projectId);home()});
 }
 const m=location.pathname.match(/^\/r\/([^/]+)\/([^/]+)\/?$/);
 if(m)scan(decodeURIComponent(m[1]),decodeURIComponent(m[2]));else admin();
